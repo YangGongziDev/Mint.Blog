@@ -7,7 +7,7 @@ public sealed class NavigationTagDto {
     public bool ShowInNavigation { get; set; }
     public long CategoryId { get; set; }
     public string CategoryName { get; set; } = "";
-    public string NavigationDescription { get; set; } = "";
+    public string Description { get; set; } = "";
     public long VersionCount { get; set; }
     public long ResourceCount { get; set; }
 }

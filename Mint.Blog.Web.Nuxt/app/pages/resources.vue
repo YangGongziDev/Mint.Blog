@@ -1,323 +1,321 @@
 <template>
   <div class="resource-page">
-    <header class="resource-intro">
-      <div>
-        <span class="intro-label"><span class="mint-dot" /> MY DEVELOPER BOOKMARKS</span>
-        <h1>资源导航<span>让收藏，有迹可循。</span></h1>
-        <p>选一个技术标签，找到对应版本。官网、文章和工具，都在这里。</p>
-      </div>
-    </header>
     <div class="resource-workspace">
-      <aside class="technology-sidebar" aria-label="标签目录">
-        <div class="sidebar-discovery">
-          <nav class="discovery-links" aria-label="文章分类与标签">
-            <NuxtLink to="/categories">
-              <SiteIcon name="category" />技术分类
-            </NuxtLink>
-            <NuxtLink to="/tags">
-              <SiteIcon name="tag" />技术标签
-            </NuxtLink>
-          </nav>
-        </div>
-        <label class="search-box"><SiteIcon name="search" /><input v-model="technologyQuery" type="search" placeholder="技术标签名称…" aria-label="技术标签名称"></label>
-        <div class="category-picker">
-          <span class="category-label">技术标签分类</span>
-          <details ref="categoryMenu" class="category-menu" @focusout="closeCategoryMenu" @keydown.esc.prevent.stop="dismissCategoryMenu">
-            <summary :aria-disabled="categories.status.value !== 'success'" @click="categories.status.value !== 'success' && $event.preventDefault()">
-              <span class="category-name" :title="categories.data.value?.find(item => item.id === category)?.name || '全部标签'">{{ categories.data.value?.find(item => item.id === category)?.name || '全部标签' }}</span>
-              <span class="category-chevron" aria-hidden="true">⌄</span>
-            </summary>
-            <div class="category-options" aria-label="标签分类">
-              <button type="button" :aria-pressed="category === ''" @click="selectCategory('')">全部标签</button>
-              <button v-for="item in categories.data.value" :key="item.id" type="button" :aria-pressed="category === item.id" @click="selectCategory(item.id)">{{ item.name }}</button>
+      <aside class="technology-sidebar" aria-label="技术分类菜单">
+        <nav class="discovery-links" aria-label="文章分类与标签">
+          <NuxtLink to="/categories"><SiteIcon name="category" />技术分类</NuxtLink>
+          <NuxtLink to="/tags"><SiteIcon name="tag" />技术标签</NuxtLink>
+        </nav>
+        <label class="search-box"><SiteIcon name="search" /><input v-model="technologyQuery" type="search" placeholder="搜索分类或技术标签…" aria-label="搜索分类或技术标签"></label>
+        <p class="menu-hint">双击分类名称，或点击箭头展开 / 收起</p>
+        <p v-if="catalog.status.value === 'pending'" class="empty-state" role="status">正在加载目录…</p>
+        <div v-else-if="catalog.error.value" class="empty-state" role="alert">目录加载失败。<button @click="catalog.refresh()">重试</button></div>
+        <nav v-else class="category-tree" aria-label="分类与技术标签">
+          <div v-for="group in filteredGroups" :key="group.id" class="category-branch">
+            <div class="category-parent" :class="{ active: activeCategory === group.id }">
+              <button class="category-title" :aria-expanded="isExpanded(group.id)" :aria-controls="`category-${group.id}`" @click="focusCategory(group.id)" @dblclick="toggleCategory(group.id)">
+                <SiteIcon name="category" /><span>{{ group.name }}</span>
+              </button>
+              <NuxtLink class="category-page-link" :to="{ path: '/categories', query: { id: group.id, name: group.name } }" :aria-label="`查看 ${group.name} 分类`" :title="`查看 ${group.name} 分类`">↗</NuxtLink>
+              <span class="child-count" :title="`${group.items.length} 个技术标签`">{{ group.items.length }}</span>
+              <button class="expand-button" :aria-label="`${isExpanded(group.id) ? '收起' : '展开'}${group.name}`" :aria-expanded="isExpanded(group.id)" :aria-controls="`category-${group.id}`" @click="toggleCategory(group.id)"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" :class="{ expanded: isExpanded(group.id) }"><path d="m9 6 6 6-6 6" /></svg></button>
             </div>
-          </details>
-        </div>
-        <p v-if="categories.status.value === 'pending'" class="sidebar-empty" role="status">正在加载分类…</p>
-        <div v-else-if="categories.error.value" class="sidebar-empty" role="alert">分类加载失败。<button @click="categories.refresh()">重试</button></div>
-        <h3 class="category-label technology-list-title">技术标签列表</h3>
-        <nav class="technology-list" aria-label="选择标签" :aria-busy="technologies.status.value === 'pending'">
-          <p v-if="technologies.status.value === 'pending'" class="sidebar-empty" role="status">正在加载标签…</p>
-          <div v-else-if="technologies.error.value" class="sidebar-empty" role="alert">标签加载失败。<button @click="technologies.refresh()">重试</button></div>
-          <template v-else>
-            <button v-for="item in technologyItems" :key="item.id" :aria-pressed="tagId === item.id" @click="selectTechnology(item)">
-              <span class="tech-mark"><img v-if="item.logoUrl && hasLogo(item)" :key="item.logoUrl" :src="item.logoUrl" :alt="`${item.name} Logo`" width="36" height="36" @error="onLogoError"><template v-else>{{ mark(item.name) }}</template></span><span class="technology-name"><b>{{ item.name }}</b><small>{{ item.categoryName }} · {{ item.versionCount }} 个版本</small></span><span class="tech-count" :title="`${item.resourceCount} 条技术标签资源（所有版本）`">{{ item.resourceCount }}</span>
-            </button>
-            <p v-if="!technologyItems.length" class="sidebar-empty">没有匹配的标签，试试其他关键词。</p>
-          </template>
+            <div v-show="isExpanded(group.id)" :id="`category-${group.id}`" class="category-children">
+              <div v-for="tag in group.items" :key="tag.id" class="category-child">
+                <button :aria-current="focusedTag === tag.id ? 'true' : undefined" @click="focusTechnology(tag)"><SiteIcon name="tag" /><span>{{ tag.name }}</span><small>{{ tag.versionCount }}</small></button>
+                <NuxtLink class="category-page-link" :to="{ path: '/tags', query: { id: tag.id, name: tag.name } }" :aria-label="`查看 ${tag.name} 标签`" :title="`查看 ${tag.name} 标签`">↗</NuxtLink>
+              </div>
+              <p v-if="!group.items.length" class="menu-hint">暂无技术标签</p>
+            </div>
+          </div>
+          <p v-if="!filteredGroups.length" class="empty-state">没有匹配的分类或技术标签。</p>
         </nav>
       </aside>
-      <section class="resource-content" aria-label="技术资源" :aria-busy="loading">
-        <div v-if="current" class="resource-sticky-header">
-          <header class="technology-detail">
-            <div class="technology-summary">
-              <header class="1resource-intro">
-                <div>
-                  <div class="technology-identity">
-                    <span class="tech-mark large">
-                      <img v-if="current.logoUrl && hasLogo(current)" :key="current.logoUrl" :src="current.logoUrl" :alt="`${current.name} Logo`" width="56" height="56" @error="onLogoError">
-                      <template v-else>{{ mark(current.name) }}</template>
-                    </span>
-                    <div class="technology-identity-text">
-                      <h1>{{ current.name }}</h1>
-                      <span>此标签共 {{ current.resourceCount }} 条资源</span>
-                    </div>
-                  </div>
+
+      <main class="resource-content" aria-label="技术标签卡片">
+        <header class="content-heading"><div><h1>资源导航</h1><p>按分类浏览技术标签，点击版本查看资源。</p></div><span>{{ visibleTagCount }} 个技术标签</span></header>
+        <p v-if="catalog.status.value === 'pending'" class="empty-state">正在加载技术标签…</p>
+        <div v-else-if="catalog.error.value" class="empty-state" role="alert">资源目录加载失败。<button @click="catalog.refresh()">重试</button></div>
+        <template v-else>
+          <section v-for="group in visibleGroups" :id="`technology-category-${group.id}`" :key="group.id" class="technology-section" tabindex="-1">
+            <h2>{{ group.name }}<small>{{ group.items.length }} 个技术标签</small></h2>
+            <div class="technology-grid">
+              <article v-for="tag in group.items" :id="`technology-${tag.id}`" :key="tag.id" class="technology-card" :class="{ focused: focusedTag === tag.id }" tabindex="-1">
+                <div class="card-heading">
+                  <span class="tech-logo"><img v-if="tag.logoUrl && !failedLogos.has(tag.logoUrl)" :src="tag.logoUrl" :alt="`${tag.name} Logo`" @error="failedLogos.add(tag.logoUrl!)"><span v-else>{{ tag.name.slice(0, 2) }}</span></span>
+                  <div><h3>{{ tag.name }}</h3><small>{{ tag.resourceCount }} 条资源 · {{ tag.versionCount }} 个版本</small></div>
+                  <NuxtLink class="official-link" :to="{ path: '/tags', query: { id: tag.id, name: tag.name } }" :aria-label="`查看 ${tag.name} 标签`" :title="`查看 ${tag.name} 标签`">↗</NuxtLink>
                 </div>
-              </header>
+                <p class="tag-description">{{ tag.description || '查看此技术的官方文档、文章、代码仓库与软件资源。' }}</p>
+                <div class="card-versions" aria-label="技术版本">
+                  <span v-if="details.status.value === 'pending' || retryingTags.has(tag.id)" class="muted" role="status">正在加载版本…</span>
+                  <template v-else-if="details.data.value?.[tag.id] && !details.data.value[tag.id]!.error">
+                    <button v-for="version in details.data.value[tag.id]!.versions.filter(item => item.isGeneral)" :key="version.id" class="general-version" :disabled="version.resourceCount === 0" :title="version.resourceCount === 0 ? '无资源' : undefined" @click="openResources(tag, version.id)">{{ version.name }}</button>
+                    <div class="scrollable-versions" aria-label="其他技术版本" tabindex="0">
+                      <button v-for="version in details.data.value[tag.id]!.versions.filter(item => !item.isGeneral)" :key="version.id" :disabled="version.resourceCount === 0" :title="version.resourceCount === 0 ? '无资源' : undefined" @click="openResources(tag, version.id)">{{ version.name }}<small v-if="version.id === latestVersion(details.data.value[tag.id]!.versions)?.id">最新</small></button>
+                    </div>
+                  </template>
+                  <button v-else @click="retryTagDetails(tag.id)">版本加载失败，点击重试</button>
+                </div>
+                <button class="view-docs" :disabled="!latestVersion(details.data.value?.[tag.id]?.versions || [])?.resourceCount" :title="latestVersion(details.data.value?.[tag.id]?.versions || [])?.resourceCount === 0 ? '无资源' : undefined" @click="openResources(tag)">查看最新版本官方文档 <span>→</span></button>
+              </article>
             </div>
-            <div class="version-picker"><span class="version-label">技术标签版本</span><div v-if="versionsReady" class="version-buttons" aria-label="选择标签版本"><button v-for="version in sortedVersions" :key="version.id" :aria-pressed="selectedVersion === version.id" @click="selectVersion(version.id)">{{ version.name }}<span v-if="selectedVersion === version.id" aria-hidden="true"> ✓</span></button></div><span class="version-hint">仅显示所选版本的资源与文章</span></div>
-          </header>
-          <div class="resource-toolbar"><div class="kind-filters" aria-label="资源类型"><button :aria-pressed="selectedKind === 0" @click="selectedKind = 0">全部资源</button><button v-for="kind in kinds" :key="kind.value" :aria-pressed="selectedKind === kind.value" @click="selectedKind = kind.value">{{ kind.label }}</button></div><label class="search-box resource-search"><SiteIcon name="search" /><input v-model="resourceQuery" type="search" placeholder="搜索所选版本资源…" aria-label="搜索所选版本资源"></label></div>
-        </div>
-        <div v-if="loading" class="resource-empty" role="status">正在加载资源导航…</div>
-        <div v-else-if="failed" class="resource-empty" role="alert"><h3>加载失败</h3><p>{{ versionError || '无法获取资源导航，请检查服务后重试。' }}</p><button @click="retry">重试</button></div>
-        <div v-else-if="!current" class="resource-empty"><h3>暂无可选标签</h3><p>换个分类或关键词，查看其他标签。</p></div>
-        <template v-else-if="resourceResult">
-          <div v-if="!resourceResult.items.length" class="resource-empty"><SiteIcon name="search" /><h3>暂时没有匹配的资源</h3><p>换个关键词，或查看其他版本的收藏。</p><button @click="resetResourceFilters">清除资源筛选</button><button v-if="page > 1" @click="page = 1">返回第一页</button></div>
-          <section v-for="group in groups" :key="group.value" class="resource-group">
-            <h3><span class="group-marker" />{{ group.label }}<small>本页 {{ group.items.length }}</small><span class="group-line" /></h3>
-            <div class="resource-grid"><a v-for="resource in group.items" :key="resource.id" class="resource-card" :href="resource.url" target="_blank" rel="noopener noreferrer">
-              <div class="card-top"><span class="resource-symbol" aria-hidden="true">{{ resource.kind === 1 ? 'W' : resource.kind === 2 ? 'Aa' : resource.kind === 4 ? '⌘' : '</>' }}</span><span v-if="resource.isFeatured" class="featured-badge">常用入口</span><span class="external-arrow" aria-hidden="true">↗</span></div>
-              <h4>{{ resource.title }}</h4><p>{{ resource.description }}</p><div class="card-footer"><span class="resource-domain">{{ domain(resource.url) }}</span><span class="version-badge">{{ resource.tagVersionName }}</span></div>
-            </a></div>
+            <p v-if="!group.items.length" class="empty-state">此分类暂无技术标签。</p>
           </section>
-          <nav v-if="pageCount > 1" class="resource-pagination" aria-label="资源分页"><button :disabled="page <= 1" @click="page--">上一页</button><button v-for="number in pages" :key="number" :aria-current="number === page ? 'page' : undefined" @click="page = number">{{ number }}</button><button :disabled="page >= pageCount" @click="page++">下一页</button><span>第 {{ page }} / {{ pageCount }} 页 · 共 {{ totalCount }} 条</span></nav>
+          <p v-if="!visibleGroups.length" class="empty-state">暂无技术分类与标签。</p>
         </template>
-        <footer class="resource-footnote"><span class="mint-dot" /> 少一点翻找，多一点专注。<span>外链均在新标签页打开 ↗</span></footer>
-      </section>
+      </main>
     </div>
+
+    <Teleport to="body">
+      <dialog ref="resourceDialog" class="resource-dialog" aria-labelledby="resource-dialog-title" @cancel.prevent>
+        <div class="dialog-layout">
+          <header class="dialog-header"><div><h2 id="resource-dialog-title">{{ selectedTag?.name }} <small>{{ selectedVersionName }}</small></h2><p>切换版本与资源类型查看内容。</p></div><button class="close-button" aria-label="关闭资源弹窗" @click="closeResources">关闭 ×</button></header>
+          <div class="dialog-filters">
+            <div class="version-tabs" aria-label="选择版本" tabindex="0"><button v-for="version in selectedVersions" :key="version.id" :disabled="version.resourceCount === 0" :title="version.resourceCount === 0 ? '无资源' : undefined" :aria-pressed="selectedVersion === version.id" @click="changeVersion(version.id)">{{ version.name }}</button></div>
+            <nav class="kind-tabs" aria-label="资源类型"><button v-for="kind in kinds" :key="kind.value" :aria-pressed="selectedKind === kind.value" @click="selectedKind = kind.value">{{ kind.label }}</button></nav>
+          </div>
+          <div v-if="selectionError" class="empty-state" role="alert">{{ selectionError }}</div>
+          <div v-else-if="resources.status.value === 'pending' && !resourceResult" class="empty-state" role="status">正在加载资源…</div>
+          <div v-else-if="resources.error.value" class="empty-state" role="alert">资源加载失败。<button @click="resources.refresh()">重试</button></div>
+          <div v-else class="dialog-body" :aria-busy="resources.status.value === 'pending'" :inert="resources.status.value === 'pending'">
+            <span v-if="resources.status.value === 'pending'" class="resource-loading" role="status">正在加载资源…</span>
+            <aside class="resource-list" :class="{ 'two-row-list': selectedKind === 1 || selectedKind === 2 }" aria-label="资源列表">
+              <button v-for="resource in resourceResult?.items" :key="resource.id" :aria-pressed="selectedResource?.id === resource.id" @click="selectResource(resource)">
+                <b>{{ resource.title }}</b>
+                <span>{{ resource.description || resource.url }}</span>
+              </button>
+              <p v-if="!resourceResult?.items.length" class="empty-state">此版本暂无{{ kinds.find(kind => kind.value === selectedKind)?.label }}。</p>
+              <nav v-if="pageCount > 1" class="pagination" aria-label="资源分页"><button :disabled="page <= 1" @click="page--">上一页</button><span>{{ page }} / {{ pageCount }}</span><button :disabled="page >= pageCount" @click="page++">下一页</button></nav>
+            </aside>
+            <section v-if="selectedResource" class="resource-preview" aria-label="资源内容">
+              <div class="preview-heading"><div><h3>{{ selectedResource.title }}</h3></div><a :href="selectedResource.url" target="_blank" rel="noopener noreferrer">新窗口打开 ↗</a></div>
+              <template v-if="selectedKind === 1 || selectedKind === 2 || selectedKind === 3"><p class="embed-hint">部分网站禁止内嵌；若内容未显示，请使用“新窗口打开”。</p><iframe :key="selectedResource.id" :src="selectedResource.url" :title="selectedResource.title" sandbox="allow-scripts allow-same-origin allow-forms allow-popups" referrerpolicy="no-referrer" /></template>
+              <div v-else class="external-resource"><p>{{ selectedResource.description || '点击资源尝试下载软件。' }}</p><p role="status">{{ isDownloadLink(selectedResource.url) ? (activeResourceId === selectedResource.id ? '已尝试下载；若未开始下载，请前往新页面下载。' : '点击左侧资源可尝试直接下载；若未开始下载，请前往新页面下载。') : '此链接无法确认是直接下载地址，请前往新页面下载。' }}</p><a :href="selectedResource.url" target="_blank" rel="noopener noreferrer">前往新页面下载 ↗</a></div>
+            </section>
+          </div>
+        </div>
+      </dialog>
+    </Teleport>
   </div>
 </template>
 
 <script setup lang="ts">
-import { isPublicSelectionId, type NavigationTag, type ResourceKind } from '~/composables/usePublicResources'
+import { isPublicSelectionId, type NavigationTag, type PublicResource, type ResourceKind, type TagVersion } from '~/composables/usePublicResources'
 
 const service = usePublicResources()
 const route = useRoute()
 const router = useRouter()
-const category = ref('')
-const categoryMenu = ref<HTMLDetailsElement>()
-function closeCategoryMenu(event?: FocusEvent) {
-  if (event?.relatedTarget instanceof Node && categoryMenu.value?.contains(event.relatedTarget)) return
-  if (categoryMenu.value) categoryMenu.value.open = false
-}
-function selectCategory(id: string) {
-  category.value = id
-  closeCategoryMenu()
-  categoryMenu.value?.querySelector('summary')?.focus()
-}
-function dismissCategoryMenu() {
-  closeCategoryMenu()
-  categoryMenu.value?.querySelector('summary')?.focus()
-}
 const technologyQuery = ref('')
-const technologyKeyword = ref('')
-const resourceQuery = ref('')
-const resourceKeyword = ref('')
-const articleQuery = ref('')
-const articleKeyword = ref('')
-const selectedKind = ref<ResourceKind | 0>(0)
+const expandedCategories = ref(new Set<string>())
+const activeCategory = ref('')
+const focusedTag = ref('')
+const failedLogos = ref(new Set<string>())
+const resourceDialog = ref<HTMLDialogElement>()
+const dialogOpen = ref(false)
+const selectedTag = ref<NavigationTag>()
+const selectedVersion = ref('')
+const selectedKind = ref<ResourceKind>(1)
+const activeResourceId = ref('')
+const selectionError = ref('')
 const page = ref(1)
-const pageSize = 12
-const articlePage = ref(1)
-const articlePageSize = 10
-const kinds = [
-  { value: 1, label: '官方文档' }, { value: 2, label: 'Mint文章' },
-  { value: 3, label: 'Gite仓库' }, { value: 4, label: '软件获取' }
-] as const
-let technologyTimer: ReturnType<typeof setTimeout> | undefined
-let resourceTimer: ReturnType<typeof setTimeout> | undefined
-let articleTimer: ReturnType<typeof setTimeout> | undefined
-watch(technologyQuery, value => {
-  clearTimeout(technologyTimer)
-  technologyTimer = setTimeout(() => { technologyKeyword.value = value.trim() }, 300)
-})
-watch(resourceQuery, value => {
-  clearTimeout(resourceTimer)
-  resourceTimer = setTimeout(() => { resourceKeyword.value = value.trim() }, 300)
-})
-watch(articleQuery, value => {
-  clearTimeout(articleTimer)
-  articleTimer = setTimeout(() => { articleKeyword.value = value.trim() }, 300)
-})
-onBeforeUnmount(() => { clearTimeout(technologyTimer); clearTimeout(resourceTimer); clearTimeout(articleTimer) })
+const pageSize = 20
+const kinds = [{ value: 1, label: '官方文档' }, { value: 2, label: 'Mint文章' }, { value: 3, label: 'Git仓库' }, { value: 4, label: '软件获取' }] as const
 
-const categories = await useAsyncData('resource-categories', () => service.getCategories())
-const technologyKey = computed(() => JSON.stringify(['navigation-tags', category.value, technologyKeyword.value]))
-const technologies = await useAsyncData(technologyKey, async () => {
-  const key = technologyKey.value
-  const items = await service.getNavigationTags({ categoryId: category.value, keyword: technologyKeyword.value })
-  return { key, items }
+function isDownloadLink(url: string) {
+  return /\.(?:zip|7z|rar|tar|gz|bz2|xz|exe|msi|msix|appx|dmg|pkg|deb|rpm|appimage|apk|iso)$/i.test(url.split(/[?#]/, 1)[0] || '')
+}
+function selectResource(resource: PublicResource) {
+  activeResourceId.value = resource.id
+  if (selectedKind.value !== 4 || !isDownloadLink(resource.url)) return
+  const link = document.createElement('a')
+  link.href = resource.url
+  link.download = ''
+  link.target = '_blank'
+  link.rel = 'noopener noreferrer'
+  document.body.appendChild(link)
+  link.click()
+  link.remove()
+}
+
+const catalog = await useAsyncData('resource-tree-catalog', async () => {
+  const [categories, tags] = await Promise.all([service.getCategories(), service.getNavigationTags({})])
+  return { categories, tags }
 })
-const technologyItems = computed(() => technologies.status.value === 'success' && technologies.data.value?.key === technologyKey.value ? technologies.data.value.items : [])
-const current = computed(() => route.query.tagId === undefined
-  ? technologyItems.value[0]
-  : technologyItems.value.find(item => item.id === route.query.tagId))
-const tagId = computed(() => current.value?.id || '')
-const routeError = computed(() => {
-  if (route.query.tagId !== undefined && !isPublicSelectionId(route.query.tagId)) return '标签参数无效，请重新选择标签。'
-  if (route.query.tagVersionId !== undefined && !isPublicSelectionId(route.query.tagVersionId)) return '版本参数无效，请重新选择版本。'
-  if (route.query.tagVersionId !== undefined && route.query.tagId === undefined) return '版本链接缺少标签，请重新选择标签。'
-  if (route.query.versionId !== undefined) return '此链接使用旧版本参数，请重新选择标签与版本。'
-  if (technologies.status.value === 'success' && route.query.tagId !== undefined && !current.value) return '标签不存在、已停用或不在当前筛选范围，请重新选择标签。'
-  return ''
+const menuCollator = new Intl.Collator('zh-CN-u-co-pinyin', { sensitivity: 'base', numeric: true })
+const groups = computed(() => {
+  const categories = [...(catalog.data.value?.categories || [])]
+  for (const tag of catalog.data.value?.tags || []) {
+    if (!categories.some(category => category.id === tag.categoryId)) categories.push({ id: tag.categoryId, name: tag.categoryName || '未分类' })
+  }
+  return categories.map(category => ({
+    ...category,
+    items: (catalog.data.value?.tags || [])
+      .filter(tag => tag.categoryId === category.id && Number(tag.resourceCount) > 0 && Number(tag.versionCount) > 0)
+      .sort((a, b) => menuCollator.compare(a.name, b.name))
+  })).filter(group => group.items.length > 0).sort((a, b) => menuCollator.compare(a.name, b.name))
 })
-watch(tagId, () => { resetResourceFilters(); resetArticleSearch() }, { flush: 'sync' })
-const versions = await useAsyncData(() => `navigation-versions-${tagId.value}`, async () => {
-  const id = tagId.value
-  return { tagId: id, items: id ? await service.getVersions(id) : [] }
+const filteredGroups = computed(() => {
+  const query = technologyQuery.value.trim().toLocaleLowerCase()
+  return groups.value.map(group => ({ ...group, items: group.name.toLocaleLowerCase().includes(query) ? group.items : group.items.filter(tag => tag.name.toLocaleLowerCase().includes(query)) })).filter(group => !query || group.items.length || group.name.toLocaleLowerCase().includes(query))
 })
-const versionsReady = computed(() => !!tagId.value && versions.status.value === 'success' && versions.data.value?.tagId === tagId.value)
-const sortedVersions = computed(() => [...(versions.data.value?.items || [])].sort((a, b) => {
-  if (a.isGeneral !== b.isGeneral) return a.isGeneral ? -1 : 1
-  const sortDifference = BigInt(a.sort) - BigInt(b.sort)
-  if (sortDifference !== 0n) return sortDifference < 0n ? -1 : 1
-  const idDifference = BigInt(a.id) - BigInt(b.id)
-  return idDifference < 0n ? -1 : idDifference > 0n ? 1 : 0
-}))
-const versionError = computed(() => {
-  if (routeError.value) return routeError.value
-  if (versions.error.value) return versions.error.value.message
-  if (!versionsReady.value) return ''
-  if (route.query.tagVersionId !== undefined && !versions.data.value?.items.some(item => item.id === route.query.tagVersionId && item.tagId === tagId.value)) return '所选版本不存在、已停用或不属于当前标签，请重新选择版本。'
-  return ''
-})
-const selectedVersion = computed(() => {
-  if (!versionsReady.value || versionError.value) return ''
-  if (route.query.tagVersionId !== undefined) return sortedVersions.value.find(item => item.id === route.query.tagVersionId)?.id || ''
-  return (sortedVersions.value.find(item => !item.isGeneral) || sortedVersions.value[0])?.id || ''
-})
-const versionName = computed(() => versions.data.value?.items.find(item => item.id === selectedVersion.value)?.name || '等待有效版本')
-// 未指定版本时优先选择排序号最小的非通用版本，并将选择同步到路由。
-watch([tagId, selectedVersion], ([id, version]) => {
-  if (import.meta.client && id && version && route.query.tagVersionId === undefined && !routeError.value) {
-    void router.replace({ path: route.path, query: { ...route.query, tagId: id, tagVersionId: version }, hash: route.hash })
+function isExpanded(id: string) { return expandedCategories.value.has(id) }
+function toggleCategory(id: string) {
+  activeCategory.value = id
+  if (isExpanded(id)) expandedCategories.value.delete(id)
+  else expandedCategories.value.add(id)
+}
+watch(() => catalog.data.value, value => {
+  if (value && !activeCategory.value) {
+    const first = groups.value.find(group => group.items.length) || groups.value[0]
+    if (first) { expandedCategories.value.add(first.id); activeCategory.value = first.id }
   }
 }, { immediate: true })
-function selectTechnology(item: NavigationTag) {
-  void router.push({ path: route.path, query: { ...route.query, tagId: item.id, tagVersionId: undefined, versionId: undefined }, hash: route.hash })
+const visibleGroups = computed(() => groups.value)
+async function focusCategory(id: string) {
+  activeCategory.value = id
+  focusedTag.value = ''
+  await nextTick()
+  const section = document.getElementById(`technology-category-${id}`)
+  section?.scrollIntoView({ behavior: 'smooth', block: 'start' })
+  section?.focus({ preventScroll: true })
 }
-function selectVersion(id: string) {
-  void router.push({ path: route.path, query: { ...route.query, tagId: tagId.value, tagVersionId: id, versionId: undefined }, hash: route.hash })
+const visibleTagCount = computed(() => visibleGroups.value.reduce((count, group) => count + group.items.length, 0))
+async function focusTechnology(tag: NavigationTag) {
+  focusedTag.value = tag.id
+  activeCategory.value = tag.categoryId
+  await nextTick()
+  const card = document.getElementById(`technology-${tag.id}`)
+  card?.scrollIntoView({ behavior: 'smooth', block: 'start' })
+  card?.focus({ preventScroll: true })
 }
-watch([category, technologyKeyword], () => {
-  void router.replace({ path: route.path, query: { ...route.query, tagId: undefined, tagVersionId: undefined, versionId: undefined }, hash: route.hash })
-}, { flush: 'sync' })
-watch([tagId, selectedVersion, selectedKind, resourceKeyword], () => { page.value = 1 }, { flush: 'sync' })
-watch([tagId, selectedVersion, articleKeyword], () => { articlePage.value = 1 }, { flush: 'sync' })
-const resourcesReady = computed(() => !!tagId.value && !!selectedVersion.value && versionsReady.value && !versionError.value)
-const resourceParameters = computed(() => ({
-  tagId: tagId.value, tagVersionId: selectedVersion.value,
-  kind: selectedKind.value || undefined, keyword: resourceKeyword.value,
-  pageNumber: page.value, pageSize
-}))
-const resourceKey = computed(() => JSON.stringify(['navigation-resources', resourcesReady.value, resourceParameters.value]))
+function sortVersions(items: TagVersion[]) {
+  return [...items].sort((a, b) => {
+    if (a.isGeneral !== b.isGeneral) return a.isGeneral ? -1 : 1
+    const difference = BigInt(a.sort) - BigInt(b.sort)
+    if (difference) return difference < 0n ? -1 : 1
+    return BigInt(a.id) < BigInt(b.id) ? -1 : BigInt(a.id) > BigInt(b.id) ? 1 : 0
+  })
+}
+// 版本沿用后台排序：排序号最小的非通用版本为默认版本。
+function latestVersion<T extends TagVersion>(items: T[]): T | undefined { return items.find(version => !version.isGeneral) || items[0] }
+type ResourceVersion = TagVersion & { resourceCount: number }
+type TagDetail = { versions: ResourceVersion[]; official?: PublicResource; error?: boolean }
+const retryingTags = ref(new Set<string>())
+async function loadTagDetails(tagId: string): Promise<TagDetail> {
+  try {
+    const versions = await Promise.all(sortVersions(await service.getVersions(tagId)).map(async version => {
+      const resources = await service.getResources({ tagId, tagVersionId: version.id, pageNumber: 1, pageSize: 1 })
+      return { ...version, resourceCount: resources.totalCount }
+    }))
+    const latest = latestVersion(versions)
+    let official: PublicResource | undefined
+    if (latest) {
+      try { official = (await service.getResources({ tagId, tagVersionId: latest.id, kind: 1, pageNumber: 1, pageSize: 1 })).items[0] }
+      catch { /* 官方链接失败不影响版本菜单，弹窗可独立重试资源。 */ }
+    }
+    return { versions, official }
+  } catch { return { versions: [], error: true } }
+}
+const detailKey = computed(() => JSON.stringify(['resource-card-details', catalog.data.value?.tags.map(tag => tag.id) || []]))
+const details = await useAsyncData(detailKey, async () => {
+  const entries = await Promise.all((catalog.data.value?.tags || []).map(async tag => [tag.id, await loadTagDetails(tag.id)] as const))
+  return Object.fromEntries(entries) as Record<string, TagDetail>
+})
+async function retryTagDetails(tagId: string) {
+  if (details.status.value === 'pending' || retryingTags.value.has(tagId)) return
+  retryingTags.value.add(tagId)
+  const key = detailKey.value
+  try {
+    const detail = await loadTagDetails(tagId)
+    if (detailKey.value === key) details.data.value = { ...details.data.value, [tagId]: detail }
+  } finally {
+    retryingTags.value.delete(tagId)
+  }
+}
+const selectedVersions = computed(() => selectedTag.value ? details.data.value?.[selectedTag.value.id]?.versions || [] : [])
+const selectedVersionName = computed(() => selectedVersions.value.find(version => version.id === selectedVersion.value)?.name || '')
+async function openResources(tag: NavigationTag, versionId?: string, syncRoute = true) {
+  selectedTag.value = tag
+  focusedTag.value = tag.id
+  selectedKind.value = 1
+  page.value = 1
+  activeResourceId.value = ''
+  const versions = details.data.value?.[tag.id]?.versions || []
+  selectedVersion.value = versionId || latestVersion(versions)?.id || ''
+  selectionError.value = details.data.value?.[tag.id]?.error ? '版本加载失败，请关闭弹窗后重试卡片版本。' : !versions.some(version => version.id === selectedVersion.value) ? '版本不存在或已停用，请重新选择版本。' : ''
+  dialogOpen.value = true
+  await nextTick()
+  if (!resourceDialog.value?.open) resourceDialog.value?.showModal()
+  if (syncRoute && !selectionError.value) await router.replace({ query: { ...route.query, tagId: tag.id, tagVersionId: selectedVersion.value, versionId: undefined } })
+}
+function changeVersion(id: string) {
+  if (!selectedTag.value || selectedVersion.value === id) return
+  selectedVersion.value = id
+  selectionError.value = ''
+  void router.replace({ query: { ...route.query, tagId: selectedTag.value.id, tagVersionId: id, versionId: undefined } })
+}
+function closeResources() {
+  resourceDialog.value?.close()
+  dialogOpen.value = false
+  void router.replace({ query: { ...route.query, tagId: undefined, tagVersionId: undefined, versionId: undefined } })
+}
+watch([selectedVersion, selectedKind], () => { page.value = 1; activeResourceId.value = '' }, { flush: 'sync' })
+watch(page, () => { activeResourceId.value = '' }, { flush: 'sync' })
+const resourceKey = computed(() => JSON.stringify(['resource-dialog', dialogOpen.value, selectedTag.value?.id, selectedVersion.value, selectedKind.value, page.value, selectionError.value]))
 const resources = await useAsyncData(resourceKey, async () => {
   const key = resourceKey.value
-  const parameters = { ...resourceParameters.value }
-  if (!resourcesReady.value) return null
-  return { key, result: await service.getResources(parameters) }
+  if (!dialogOpen.value || !selectedTag.value || !selectedVersion.value || selectionError.value) return null
+  const result = await service.getResources({ tagId: selectedTag.value.id, tagVersionId: selectedVersion.value, kind: selectedKind.value, pageNumber: page.value, pageSize })
+  return { key, result }
+}, { lazy: true })
+const resourceResult = computed((previous: Awaited<ReturnType<typeof service.getResources>> | null | undefined) => {
+  if (!dialogOpen.value) return null
+  if (resources.data.value?.key === resourceKey.value) return resources.data.value.result
+  return resources.status.value === 'pending' ? previous ?? null : null
 })
-const articleParameters = computed(() => ({
-  tagId: tagId.value, tagVersionId: selectedVersion.value, keyword: articleKeyword.value,
-  pageNumber: articlePage.value, pageSize: articlePageSize
-}))
-const articleKey = computed(() => JSON.stringify(['navigation-articles', resourcesReady.value, articleParameters.value]))
-const articles = await useAsyncData(articleKey, async () => {
-  const key = articleKey.value
-  const parameters = { ...articleParameters.value }
-  if (!resourcesReady.value) return null
-  return { key, result: await service.getArticles(parameters) }
+const selectedResource = computed(() => resourceResult.value?.items.find(resource => resource.id === activeResourceId.value) || resourceResult.value?.items[0])
+const pageCount = computed(() => Math.ceil((resourceResult.value?.totalCount || 0) / pageSize))
+onMounted(() => {
+  const id = route.query.tagId
+  const versionId = route.query.tagVersionId
+  if (id === undefined && versionId === undefined) return
+  const tag = catalog.data.value?.tags.find(item => item.id === id)
+  if (!isPublicSelectionId(id) || !tag || (versionId !== undefined && !isPublicSelectionId(versionId))) {
+    selectionError.value = '标签或版本链接无效，请关闭弹窗后重新选择。'
+    dialogOpen.value = true
+    resourceDialog.value?.showModal()
+    return
+  }
+  expandedCategories.value.add(tag.categoryId)
+  void openResources(tag, typeof versionId === 'string' ? versionId : undefined, false)
 })
-const loading = computed(() => technologies.status.value === 'pending' || versions.status.value === 'pending' || resources.status.value === 'pending')
-const failed = computed(() => !!technologies.error.value || !!versionError.value || !!resources.error.value)
-const resourceResult = computed(() => resourcesReady.value && !loading.value && !failed.value && resources.status.value === 'success' && resources.data.value?.key === resourceKey.value ? resources.data.value.result : null)
-const totalCount = computed(() => resourceResult.value?.totalCount || 0)
-const pageCount = computed(() => Math.ceil(totalCount.value / pageSize))
-const pages = computed(() => {
-  const start = Math.max(1, Math.min(page.value - 2, pageCount.value - 4))
-  return Array.from({ length: Math.min(5, pageCount.value) }, (_, index) => start + index)
-})
-const groups = computed(() => kinds.map(kind => ({ ...kind, items: resourceResult.value?.items.filter(item => item.kind === kind.value) || [] })).filter(group => group.items.length))
-const articleLoading = computed(() => technologies.status.value === 'pending' || versions.status.value === 'pending' || articles.status.value === 'pending')
-const articleFailed = computed(() => !!technologies.error.value || !!versionError.value || !!articles.error.value)
-const articleResult = computed(() => resourcesReady.value && !articleLoading.value && !articleFailed.value && articles.status.value === 'success' && articles.data.value?.key === articleKey.value ? articles.data.value.result : null)
-const articleTotal = computed(() => articleResult.value?.totalCount || 0)
-const articlePageCount = computed(() => Math.ceil(articleTotal.value / articlePageSize))
-const articlePages = computed(() => {
-  const start = Math.max(1, Math.min(articlePage.value - 2, articlePageCount.value - 4))
-  return Array.from({ length: Math.min(5, articlePageCount.value) }, (_, index) => start + index)
-})
-async function retryArticles() {
-  if (technologies.error.value || routeError.value) await technologies.refresh()
-  else if (versions.error.value || versionError.value) await versions.refresh()
-  else await articles.refresh()
-}
-async function retry() {
-  if (technologies.error.value || routeError.value) await technologies.refresh()
-  else if (versions.error.value || versionError.value) await versions.refresh()
-  else await resources.refresh()
-}
-function resetArticleSearch() {
-  clearTimeout(articleTimer)
-  articleQuery.value = ''
-  articleKeyword.value = ''
-  articlePage.value = 1
-}
-function resetResourceFilters() {
-  clearTimeout(resourceTimer)
-  selectedKind.value = 0
-  resourceQuery.value = ''
-  resourceKeyword.value = ''
-  page.value = 1
-}
-const articleDate = (value: string) => new Intl.DateTimeFormat('zh-CN', { timeZone: 'Asia/Shanghai', year: 'numeric', month: '2-digit', day: '2-digit' }).format(new Date(value))
-const failedLogoUrls = ref(new Set<string>())
-function hasLogo(tag: NavigationTag) { return !!tag.logoUrl?.trim() && !failedLogoUrls.value.has(tag.logoUrl) }
-function onLogoError(event: Event) {
-  const url = (event.currentTarget as HTMLImageElement).getAttribute('src')
-  if (url) failedLogoUrls.value.add(url)
-}
-function mark(name: string) { return Array.from(name).slice(0, 2).join('') }
-function domain(url: string) { return new URL(url).hostname.replace(/^www\./, '') }
-useSeoMeta({ title: '资源导航 · 技术标签', description: '按技术标签和版本整理官方文档、文章教程、Gite仓库与软件获取入口。' })
+useSeoMeta({ title: '资源导航 · 技术标签', description: '按技术分类、标签和版本浏览官方文档、文章、Git仓库与软件资源。' })
 </script>
 
 <style scoped>
-.resource-sticky-header{position:sticky;top:65px;z-index:10;display:flow-root;background:var(--bg)}
-@media(max-width:760px){.resource-sticky-header{position:static}}
-.technology-identity{display:flex;align-items:center;gap:15px;margin:18px 0}
-.technology-identity-text{min-width:0}
-.technology-identity-text h1{margin:0 0 4px;font-size:26px;line-height:1.4;overflow-wrap:anywhere}
-.technology-identity-text>span{font-size:12px;color:var(--muted)}
-.category-picker{display:grid;gap:6px;margin:14px 0;padding-bottom:16px;border-bottom:1px dashed var(--border)}
-.category-label{font-size:12px;color:var(--muted)}
-.technology-list-title{margin:0 0 8px;font-weight:400}
-.category-menu{position:relative;min-width:0}
-.category-menu summary{display:flex;align-items:center;gap:10px;padding:9px 12px;list-style:none;cursor:pointer;border:1px solid var(--border);border-radius:7px;background:var(--bg);color:var(--text);font-size:13px}
-.category-menu summary::-webkit-details-marker{display:none}
-.category-menu summary:hover,.category-menu[open] summary{border-color:var(--mint)}
-.category-menu summary:focus-visible{outline:2px solid var(--mint);outline-offset:3px}
-.category-menu summary[aria-disabled="true"]{opacity:.5;cursor:default}
-.category-name{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-.category-chevron{flex-shrink:0;color:var(--muted)}
-.category-menu[open] .category-chevron{transform:rotate(180deg)}
-.category-options{position:absolute;top:calc(100% + 6px);left:0;right:0;z-index:20;max-height:260px;overflow-y:auto;padding:6px;border:1px solid var(--border);border-radius:8px;background:var(--surface);box-shadow:var(--resource-shadow)}
-.category-options button{display:block;width:100%;padding:9px 10px;border:0;border-radius:5px;background:transparent;color:var(--text);text-align:left;font-size:13px;white-space:normal;overflow-wrap:anywhere}
-.category-options button:hover,.category-options button[aria-pressed="true"]{background:var(--mint-soft);color:var(--mint)}
-.sidebar-discovery{margin:0 6px 16px;padding-bottom:16px;border-bottom:1px dashed var(--border)}
-.sidebar-discovery .discovery-links{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));margin-top:0}
-.sidebar-discovery .discovery-links a{justify-content:center}
-.discovery-links{display:flex;flex-wrap:wrap;gap:10px;margin-top:16px}.discovery-links a{display:inline-flex;align-items:center;gap:6px;padding:6px 12px;border:1px solid var(--border);border-radius:7px;background:var(--surface);color:var(--mint);font-size:12px}.discovery-links a:hover{border-color:var(--mint);text-decoration:none}.discovery-links a:focus-visible{outline:2px solid var(--mint);outline-offset:3px}.discovery-links svg{width:16px;height:16px}
-.tech-mark img{display:block;width:36px;height:36px;object-fit:contain}.tech-mark.large img{width:56px;height:56px}
-.section-title{font-size:16px;margin:24px 0 0}.navigation-articles{margin-top:32px;padding-top:24px;border-top:1px solid var(--border)}.article-toolbar{display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:16px;margin-bottom:18px}.article-toolbar .section-title{margin:0}.article-toolbar p,.article-version-hint{font-size:12px;color:var(--muted);line-height:1.8}.article-toolbar p{margin:6px 0 0}.article-version-hint{margin:-12px 0 18px}.navigation-article-list{display:grid;gap:12px}.navigation-article-card{display:block;min-width:0;padding:20px;background:var(--surface);border:1px solid var(--border);border-radius:10px;color:var(--text);overflow-wrap:anywhere;transition:border-color .18s}.navigation-article-card:hover{border-color:var(--mint);text-decoration:none}.navigation-article-card:focus-visible{outline:2px solid var(--mint);outline-offset:3px}.navigation-article-card h4{font-size:16px;margin:0 0 8px}.navigation-article-card>p{font-size:13px;line-height:1.8;color:var(--muted);margin:0 0 16px;display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;overflow:hidden}.article-meta{display:flex;align-items:center;flex-wrap:wrap;gap:10px;color:var(--muted);font-size:11px}.article-read{margin-left:auto;color:var(--mint)}
-.resource-page{--mint:#15956b;--mint-primary:#3ecf9a;--mint-hover:#2bc48d;--tech-color:var(--mint);--mint-soft:rgba(62,207,154,0.10);--mint-border:rgba(62,207,154,0.18);--resource-shadow:0 8px 24px rgba(15,23,42,0.08);max-width:1440px;margin:20px auto 48px;color:var(--text)}
-.resource-intro{display:flex;justify-content:space-between;align-items:center;gap:24px;padding:8px 4px 28px}.intro-label{display:flex;align-items:center;gap:8px;color:var(--mint);font-size:11px;font-weight:700;letter-spacing:2px}.mint-dot{display:inline-block;width:7px;height:7px;border-radius:50%;background:var(--mint-primary);flex-shrink:0}.resource-intro h1{margin:12px 0 8px;font-size:30px;letter-spacing:-1px}.resource-intro h1>span{margin-left:18px;color:var(--muted);font-size:20px;font-weight:400;letter-spacing:0}.resource-intro p{margin:0;color:var(--muted)}.collection-stats{display:flex;align-items:center;gap:28px;padding:0 18px}.collection-stats strong{font-size:27px;font-weight:650}.collection-stats strong span{display:block;font-size:12px;font-weight:400;color:var(--muted)}
-.resource-workspace{display:grid;grid-template-columns:248px minmax(0,1fr);align-items:start;gap:24px}.technology-sidebar{position:sticky;top:65px;background:var(--surface);border:1px solid var(--border);border-radius:12px;padding:18px 12px}.sidebar-heading{display:flex;justify-content:space-between;align-items:center;padding:0 6px 16px}.sidebar-heading h2{font-size:15px;margin:0}.sidebar-heading>span{font-size:12px;color:var(--muted);border:1px solid var(--border);border-radius:5px;padding:0 6px}.search-box{display:flex;align-items:center;gap:8px;border:1px solid var(--border);border-radius:7px;padding:8px 10px;background:var(--bg)}.search-box svg{width:16px;height:16px;flex-shrink:0;color:var(--muted)}.search-box input{width:100%;min-width:0;border:0;background:transparent;color:var(--text);outline:none}.search-box:focus-within{outline:2px solid var(--mint);outline-offset:2px}.search-box input::placeholder{color:var(--muted);font-size:12px}.technology-list{display:grid;gap:6px}.technology-list button{display:flex;align-items:center;gap:10px;width:100%;text-align:left;padding:12px 10px;border:1px solid transparent;border-radius:8px;background:transparent}.technology-list button:hover{background:var(--bg)}.technology-list button[aria-pressed="true"]{border-color:var(--mint-border);background:var(--mint-soft)}.tech-mark{display:grid;place-items:center;flex-shrink:0;width:36px;height:36px;border-radius:9px;background:var(--mint-soft);color:var(--tech-color);font-size:15px;font-weight:750;letter-spacing:-1px}.technology-name{display:grid;gap:2px;min-width:0;overflow-wrap:anywhere}.technology-name b{font-size:14px;font-weight:650}.technology-name small{font-size:10px;color:var(--muted)}.tech-count{margin-left:auto;color:var(--muted);font-size:12px}.sidebar-note{display:flex;align-items:center;gap:10px;margin:24px 5px 0;padding:16px 0 0;border-top:1px dashed var(--border);color:var(--muted);font-size:12px}.sidebar-note svg{width:20px;height:20px;color:var(--mint)}.sidebar-note p{margin:0}.sidebar-note span{font-size:11px;opacity:.75}.sidebar-empty{padding:16px 8px;color:var(--muted);font-size:12px}.resource-content{min-width:0}.technology-detail{background:var(--surface);border:1px solid var(--border);border-radius:12px;padding:0px 28px 0}.technology-summary{display:flex;gap:15px;align-items:center}.tech-mark.large{width:56px;height:56px;font-size:24px;border-radius:13px}.technology-summary p{margin:0 0 2px;color:var(--muted);font-size:11px}.technology-summary p>span{margin:0 7px;opacity:.5}.technology-summary h2{display:flex;align-items:center;flex-wrap:wrap;gap:12px;font-size:26px;margin:0;line-height:1.4;overflow-wrap:anywhere}.technology-summary h2>span{font-size:11px;font-weight:400;color:var(--muted);border:1px solid var(--border);border-radius:20px;padding:2px 9px}.technology-description{color:var(--muted);font-size:13px;margin:18px 0 24px}.version-picker{display:flex;align-items:center;gap:16px;flex-wrap:wrap;border-top:1px solid var(--border);padding:17px 0}.version-label{font-size:12px;color:var(--muted)}.version-buttons{display:flex;gap:8px;flex-wrap:wrap}.version-buttons button{min-width:54px;border-radius:6px;padding:4px 12px;font-size:12px}.version-buttons button[aria-pressed="true"]{background:var(--mint-soft);border-color:var(--mint);color:var(--mint)}.version-hint{margin-left:auto;font-size:11px;color:var(--muted)}.resource-toolbar{display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:14px;margin:24px 0 16px}.kind-filters{display:flex;flex-wrap:wrap;gap:5px}.kind-filters button{padding:7px 9px;border:0;background:transparent;font-size:12px;color:var(--muted);border-radius:6px}.kind-filters button[aria-pressed="true"]{background:var(--mint-soft);color:var(--mint);font-weight:600}.resource-search{width:220px;padding:7px 10px;background:var(--surface)}.results-caption{display:flex;justify-content:space-between;align-items:center;color:var(--muted);font-size:11px;margin-bottom:24px}.results-caption b{font-weight:500;margin-left:4px}.resource-group{margin-bottom:28px}.resource-group>h3{display:flex;align-items:center;gap:8px;margin:0 0 13px;font-size:14px;font-weight:650}.group-marker{width:4px;height:14px;background:var(--mint);border-radius:4px}.resource-group h3 small{font-size:11px;color:var(--muted);font-weight:400;margin-left:2px}.group-line{flex:1;height:1px;background:var(--border);margin-left:8px;opacity:.6}.resource-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:14px}.resource-card{display:flex;flex-direction:column;min-width:0;padding:18px;background:var(--surface);border:1px solid var(--border);border-radius:10px;color:var(--text);transition:border-color .18s,transform .18s,box-shadow .18s}.resource-card:hover{border-color:var(--mint);transform:translateY(-3px);box-shadow:var(--resource-shadow);text-decoration:none}.card-top{display:flex;align-items:center;gap:8px;margin-bottom:14px}.resource-symbol{display:grid;place-items:center;width:32px;height:32px;border-radius:8px;background:var(--mint-soft);color:var(--mint);font:650 14px/1 ui-monospace,monospace}.featured-badge{font-size:10px;color:var(--mint);background:var(--mint-soft);padding:2px 6px;border-radius:4px}.external-arrow{margin-left:auto;color:var(--muted);font-size:18px}.resource-card h4{font-size:14px;margin:0 0 7px;font-weight:650;overflow-wrap:anywhere}.resource-card>p{font-size:12px;line-height:1.8;color:var(--muted);margin:0 0 18px;flex:1;overflow-wrap:anywhere}.card-footer{display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px;padding-top:12px;border-top:1px solid var(--border);font-size:10px;color:var(--muted)}.resource-domain{overflow:hidden;white-space:nowrap;text-overflow:ellipsis;max-width:100%}.version-badge{max-width:100%;overflow-wrap:anywhere;background:var(--bg);border:1px solid var(--border);border-radius:4px;padding:1px 5px;font-size:9px}.resource-footnote{display:flex;align-items:center;flex-wrap:wrap;gap:8px;color:var(--muted);font-size:11px;margin:32px 0 0;padding-top:18px;border-top:1px dashed var(--border)}.resource-footnote>span:last-child{margin-left:auto}.resource-empty{text-align:center;padding:60px 16px;background:var(--surface);border:1px dashed var(--border);border-radius:10px;color:var(--muted)}.resource-empty>svg{width:28px;height:28px}.resource-empty h3{font-size:16px;color:var(--text)}.resource-empty p{font-size:13px}.resource-empty button{margin-top:8px;padding:7px 14px;color:var(--mint)}.resource-pagination{display:flex;justify-content:center;align-items:center;flex-wrap:wrap;gap:8px;margin:24px 0}.resource-pagination button{padding:5px 10px;border-radius:6px}.resource-pagination [aria-current]{background:var(--mint-soft);color:var(--mint)}.resource-pagination span{color:var(--muted);font-size:12px}.resource-pagination button:disabled{opacity:.45;cursor:default}
-:global([data-theme="dark"]) .resource-page{--mint:#539dfd;--mint-primary:#539dfd;--mint-hover:#60a5fa;--mint-soft:rgba(83,157,253,0.10);--mint-border:rgba(83,157,253,0.18);--resource-shadow:0 8px 24px rgba(0,0,0,0.28)}
-.resource-page :is(button,a,select):focus-visible{outline:2px solid var(--mint);outline-offset:3px}
-.version-buttons button:hover,.kind-filters button:hover:not([aria-pressed="true"]),.resource-pagination button:hover:not(:disabled){background:var(--mint-soft);color:var(--mint);border-color:var(--mint-hover)}
-.group-marker{background:var(--mint-primary)}
-@media(min-width:1650px){.resource-page{margin-top:10px}}@media(max-width:1200px){.resource-grid{grid-template-columns:repeat(2,minmax(0,1fr))}.resource-workspace{grid-template-columns:220px minmax(0,1fr);gap:18px}.resource-search{width:100%}.resource-toolbar{gap:10px}}@media(max-width:760px){.resource-page{margin-top:8px}.resource-intro{padding-bottom:20px}.resource-intro h1{font-size:26px}.resource-intro h1>span{display:block;margin:6px 0 0;font-size:17px}.resource-intro p{font-size:12px}.collection-stats{gap:15px;padding:0}.collection-stats strong{font-size:22px}.collection-stats strong span{font-size:10px}.intro-label{font-size:9px;letter-spacing:1px}.resource-workspace{grid-template-columns:minmax(0,1fr);gap:18px}.technology-sidebar{position:static;padding:14px}.sidebar-heading{padding-bottom:12px}.technology-list{display:flex;overflow-x:auto;padding-bottom:4px}.technology-list button{width:auto;flex-shrink:0;padding:8px}.technology-list .tech-count,.sidebar-note{display:none}.technology-name small{font-size:9px}.technology-detail{padding:20px 18px 0}.version-picker{gap:10px}.version-hint{margin-left:0;width:100%;font-size:10px}.resource-toolbar{margin-top:18px}.resource-footnote>span:last-child{margin-left:0;width:100%}}@media(max-width:440px){.resource-grid{grid-template-columns:minmax(0,1fr)}.resource-card{padding:16px}.collection-stats{display:none}.kind-filters{gap:2px}.kind-filters button{padding:6px;font-size:11px}.resource-intro h1>span{display:inline;margin-left:12px;font-size:15px}.technology-summary h2{font-size:23px}}
+.category-page-link{display:grid;place-items:center;flex-shrink:0;width:26px;height:30px;color:var(--mint);font-size:16px;text-decoration:none}.category-page-link:hover{background:var(--mint-soft);border-radius:5px}
+.technology-section{scroll-margin-top:90px}
+.card-versions button:disabled,.version-tabs button:disabled,.view-docs:disabled{opacity:.45;cursor:not-allowed}
+.resource-page,.resource-dialog{--mint:#15956b;--mint-soft:rgba(62,207,154,.1);color:var(--text)}
+.resource-page{max-width:1440px;margin:20px auto 48px}.resource-workspace{display:grid;grid-template-columns:260px minmax(0,1fr);gap:24px;align-items:start}
+.technology-sidebar{position:sticky;top:75px;display:flex;flex-direction:column;max-height:calc(100dvh - 95px);overflow:hidden;padding:16px 12px;border:1px solid var(--border);border-radius:12px;background:var(--surface)}
+.technology-sidebar> :not(.category-tree){flex-shrink:0}
+.technology-sidebar .category-tree{min-height:0;overflow-y:auto;overscroll-behavior:contain;align-content:start;padding:3px}
+.discovery-links{display:flex;gap:10px;padding-bottom:16px;margin-bottom:16px;border-bottom:1px dashed var(--border)}.discovery-links a{display:flex;align-items:center;justify-content:center;gap:6px;flex:1;font-size:12px;color:var(--mint)}.discovery-links svg,.search-box svg,.category-tree svg{width:16px;height:16px;flex-shrink:0}
+.search-box{display:flex;gap:8px;align-items:center;padding:9px;border:1px solid var(--border);border-radius:7px;background:var(--bg)}.search-box input{width:100%;min-width:0;border:0;outline:0;background:transparent;color:var(--text);font-size:12px}.menu-hint{font-size:11px;line-height:1.8;color:var(--muted);padding:0 6px;margin:12px 0}
+.category-tree{display:grid;gap:6px}.category-parent{display:flex;align-items:center;border-radius:7px;padding-right:5px}.category-parent.active{background:var(--mint-soft)}.category-title{display:flex;align-items:center;gap:8px;flex:1;min-width:0;padding:11px 8px;text-align:left;font-size:13px;font-weight:600}.category-title span{overflow-wrap:anywhere}.category-tree button{border:0;background:transparent;color:var(--text)}.child-count{font-size:11px;color:var(--muted);padding:2px 7px;border-radius:5px;background:var(--bg)}.expand-button{display:grid;place-items:center;flex-shrink:0;width:28px;height:30px;padding:0;line-height:1}.expand-button svg{display:block;width:16px;height:16px;transition:transform .15s;transform-origin:center}.expand-button .expanded{transform:rotate(90deg)}.category-children{margin:3px 8px 9px 16px;padding-left:10px;border-left:1px solid var(--border)}.category-child{display:flex;align-items:center}.category-child>button{display:flex;align-items:center;gap:8px;flex:1;min-width:0;padding:9px 8px;text-align:left;border-radius:6px;font-size:12px}.category-child>button span{overflow-wrap:anywhere}.category-children small{margin-left:auto;color:var(--muted)}.category-child>button:hover,.category-children [aria-current]{background:var(--mint-soft);color:var(--mint)}
+
+/* 滚动条 */
+.resource-content{min-width:0}.content-heading{display:flex;align-items:center;justify-content:space-between;gap:12px;margin:0 0 26px}.content-heading h1{font-size:25px;margin:0 0 8px}.content-heading p{margin:0;color:var(--muted);font-size:13px}.content-heading>span{font-size:12px;color:var(--mint);white-space:nowrap}.technology-section{margin-bottom:28px}.technology-section h2{display:flex;gap:12px;align-items:center;font-size:16px;margin:0 0 14px}.technology-section h2 small{font-size:11px;font-weight:400;color:var(--muted)}.technology-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:16px}.technology-card{min-width:0;display:flex;flex-direction:column;padding:20px;border:1px solid var(--border);border-radius:12px;background:var(--surface);scroll-margin-top:90px;transition:border-color .15s,box-shadow .15s}.technology-card:hover,.technology-card.focused{border-color:var(--mint);box-shadow:0 5px 20px rgba(15,23,42,.06)}.card-heading{display:flex;gap:12px;align-items:center}.card-heading>div{min-width:0}.card-heading h3{font-size:17px;margin:0 0 5px;overflow-wrap:anywhere}.card-heading small{font-size:10px;color:var(--muted)}.tech-logo{display:grid;place-items:center;width:44px;height:44px;flex-shrink:0;border-radius:10px;background:var(--mint-soft);color:var(--mint);font-weight:700}.tech-logo img{width:32px;height:32px;object-fit:contain}.official-link{margin-left:auto;font-size:23px;color:var(--mint)}.tag-description{font-size:12px;line-height:1.8;color:var(--muted);margin:16px 0;overflow-wrap:anywhere}.card-versions{display:flex;flex-wrap:nowrap;align-items:flex-start;gap:7px;min-width:0;margin-top:auto;padding-bottom:18px}.card-versions .general-version{flex-shrink:0}.scrollable-versions{display:flex;flex:1;min-width:0;gap:7px;overflow-x:auto;overscroll-behavior-x:contain;padding-bottom:5px}.card-versions button{flex-shrink:0;white-space:nowrap}.scrollable-versions:focus-visible{outline:2px solid var(--mint);outline-offset:2px}.card-versions button,.version-tabs button{border:1px solid var(--border);border-radius:6px;background:var(--bg);color:var(--text);padding:2px 4px;font-size:11px}.card-versions button:hover:not(:disabled),.version-tabs [aria-pressed=true]:not(:disabled){border-color:var(--mint);background:var(--mint-soft);color:var(--mint)}.card-versions small{margin-left:5px;color:var(--mint);font-size:9px}.muted{font-size:12px;color:var(--muted)}.view-docs{display:flex;justify-content:space-between;gap:8px;padding:13px 0 0;border:0;border-top:1px solid var(--border);background:transparent;color:var(--mint);font-size:12px;text-align:left}
+
+.resource-dialog,.dialog-body,.resource-list,.resource-preview,.version-tabs,.kind-tabs{overscroll-behavior:contain}
+.dialog-body{position:relative}.resource-loading{position:absolute;top:8px;left:50%;transform:translateX(-50%);z-index:1;padding:6px 12px;border:1px solid var(--border);border-radius:6px;background:var(--surface);color:var(--mint);font-size:12px;white-space:nowrap}
+.empty-state{padding:35px 16px;text-align:center;color:var(--muted);font-size:13px;line-height:1.8}.empty-state button{color:var(--mint);margin:5px}
+.resource-dialog{width:min(1280px,calc(100vw - 48px));height:min(880px,calc(100dvh - 48px));max-width:none;max-height:none;padding:0;border:1px solid var(--border);border-radius:14px;background:var(--surface);box-shadow:0 24px 90px #0005;overflow:hidden}.resource-dialog::backdrop{background:rgba(15,23,42,.55);backdrop-filter:blur(3px)}.dialog-layout{height:100%;display:flex;flex-direction:column}.dialog-header{display:flex;justify-content:space-between;align-items:center;gap:16px;padding:20px 24px;border-bottom:1px solid var(--border)}.dialog-header h2{font-size:20px;margin:0}.dialog-header h2 small{font-size:13px;color:var(--mint);margin-left:8px}.dialog-header p{font-size:11px;color:var(--muted);margin:0px 0 2px 0}.close-button{flex-shrink:0;border:1px solid var(--border);border-radius:6px;padding:5px 12px;background:var(--bg);color:var(--text)}.dialog-filters{padding:6px 12px 0;border-bottom:1px solid var(--border)}.version-tabs,.kind-tabs{display:flex;flex-wrap:nowrap;min-width:0;overflow-x:auto;overscroll-behavior-x:contain;padding-bottom:5px}.version-tabs{gap:7px}.version-tabs button,.kind-tabs button{flex-shrink:0;white-space:nowrap}.version-tabs:focus-visible{outline:2px solid var(--mint);outline-offset:2px}.kind-tabs{gap:18px}.kind-tabs button{white-space:nowrap;border:0;border-bottom:2px solid transparent;padding:5px 0px 2px 0;background:transparent;color:var(--muted);font-size:13px}.kind-tabs [aria-pressed=true]{color:var(--mint);border-bottom-color:var(--mint)}.dialog-body{display:flex;flex:1;min-height:0}.resource-list{width:260px;flex-shrink:0;overflow:auto;padding:6px 12px 0;border-right:1px solid var(--border)}.resource-list>button{display:grid;width:100%;text-align:left;margin-bottom:6px;background:var(--bg);border:1px solid var(--border);border-radius:8px;color:var(--text)}.resource-list>button[aria-pressed=true]{border-color:var(--mint);background:var(--mint-soft)}.resource-list b{font-size:13px;overflow-wrap:anywhere}.resource-list span{font-size:11px;line-height:1.7;color:var(--muted);overflow-wrap:anywhere}.resource-preview{flex:1;min-width:0;display:flex;flex-direction:column;overflow:auto}.preview-heading{display:flex;align-items:center;justify-content:space-between;gap:16px;padding:5px 12px 0px 12px}.preview-heading h3{margin:0;font-size:15px}.preview-heading p{font-size:12px;color:var(--muted);margin:6px 0 0}.preview-heading a{white-space:nowrap;font-size:12px;color:var(--mint)}.embed-hint{font-size:11px;color:var(--muted);margin:0;padding:0 12px}.resource-preview iframe{width:100%;flex:1;min-height:300px;border:0;background:white}.external-resource{padding:30px 20px;font-size:14px;line-height:1.8;overflow-wrap:anywhere}.external-resource a{color:var(--mint)}.pagination{display:flex;justify-content:center;align-items:center;gap:8px;flex-wrap:wrap;margin:14px 0}.pagination button{font-size:11px;padding:5px}.pagination button:disabled{opacity:.4}
+.resource-page :is(button,a,article):focus-visible,.resource-dialog :is(button,a):focus-visible{outline:2px solid var(--mint);outline-offset:3px}:global(html:has(.resource-dialog[open])),:global(body:has(.resource-dialog[open])){overflow:hidden;overscroll-behavior:none}:global([data-theme=dark]) :is(.resource-page,.resource-dialog){--mint:#539dfd;--mint-soft:rgba(83,157,253,.1)}
+@media(max-width:1200px){.technology-grid{grid-template-columns:repeat(2,minmax(0,1fr))}.resource-workspace{grid-template-columns:230px minmax(0,1fr);gap:18px}}
+@media(max-width:760px){.resource-workspace{grid-template-columns:minmax(0,1fr)}.technology-sidebar{position:static;max-height:360px}.content-heading{align-items:flex-start}.resource-dialog{width:calc(100vw - 16px);height:calc(100dvh - 16px);border-radius:10px}.dialog-header{padding: 5px 14px 0px 14px;}.dialog-filters{padding:6px 12px 0;flex-shrink:0}.version-tabs{padding-bottom:0px;overflow-y:hidden}.dialog-body{flex-direction:column;overflow:auto}.resource-list{width:auto;max-height:180px;flex-shrink:0;border-right:0;border-bottom:1px solid var(--border)}.resource-list.two-row-list{box-sizing:border-box;max-height:129px}.resource-list.two-row-list>button{box-sizing:border-box;height:48px;align-content:center}.resource-list>button{grid-template-columns:minmax(0,1fr)}.resource-list>button>b,.resource-list>button>span{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.resource-preview{overflow:visible;flex:1 0 400px}.preview-heading{padding:5px 12px 0px 12px;align-items:center}.preview-heading>div{min-width:0;flex:1}.preview-heading h3{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.preview-heading a{flex-shrink:0}.kind-tabs{gap:16px}.dialog-header p{max-width:250px}}
+@media(max-width:760px){.kind-tabs{scrollbar-width:none;overflow-y:hidden}.kind-tabs::-webkit-scrollbar{display:none}.kind-tabs button{-webkit-appearance:none;appearance:none;border-radius:0;box-shadow:none;-webkit-tap-highlight-color:transparent}.kind-tabs button:focus:not(:focus-visible){outline:none}}
+@media(max-width:480px){.technology-grid{grid-template-columns:minmax(0,1fr)}.technology-card{padding:16px}.content-heading>span{display:none}}
 </style>

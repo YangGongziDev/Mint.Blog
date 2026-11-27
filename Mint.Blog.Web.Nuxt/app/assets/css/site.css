@@ -2,6 +2,20 @@
 :root { --primary: #ee2b7f; --bg: #f7fafc; --surface: #fff; --text: #1f1f1f; --muted: #527064; --border: #dce5e3; color-scheme: light; }
 :root[data-theme="dark"] { --bg: #232931; --surface: #2c333e; --text: #cbd5e1; --muted: #8c9ab1; --border: #414958; color-scheme: dark; }
 * { box-sizing: border-box; }
+
+/* 滚动条 */
+::-webkit-scrollbar { width: 5px; height: 5px; }
+::-webkit-scrollbar-track { border-radius: 2em; background-color: rgba(73, 177, 245, 0.2); }
+::-webkit-scrollbar-thumb {
+  border-radius: 2em;
+  background-color: #49b1f5;
+  background-image: linear-gradient(45deg, rgba(255, 255, 255, 0.4) 25%, transparent 25%, transparent 50%, rgba(255, 255, 255, 0.4) 50%, rgba(255, 255, 255, 0.4) 75%, transparent 75%, transparent);
+}
+::-webkit-scrollbar-corner { background-color: transparent; }
+@supports not selector(::-webkit-scrollbar) {
+  * { scrollbar-width: thin; scrollbar-color: #49b1f5 rgba(73, 177, 245, 0.2); }
+}
+
 html { overflow-x: hidden; scroll-padding-top: 60px; -webkit-text-size-adjust: 100%; text-size-adjust: 100%; }
 body { margin: 0; background: var(--bg); color: var(--text); font: 14px/1.5715 -apple-system,system-ui,"Segoe UI",Roboto,"Helvetica Neue","Noto Sans",Arial,sans-serif,"Apple Color Emoji","Segoe UI Emoji","Segoe UI Symbol","Noto Color Emoji"; }
 input, textarea, select, [contenteditable]:not([contenteditable="false"]) { font-size: max(16px, 1em) !important; }

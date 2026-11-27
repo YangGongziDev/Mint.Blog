@@ -26,7 +26,9 @@
         <AFormItem v-if="editing" label="名称" name="name" :rules="[{ required: true, whitespace: true, max: 20, message: '请输入不超过20字符的名称' }]"><AInput v-model:value="form.name" :maxlength="20" /></AFormItem>
         <AFormItem v-else label="标签列表" extra="输入名称后按回车，可批量创建；所有新标签使用上述分类。"><ASelect v-model:value="names" mode="tags" :token-separators="[',', '，']" /></AFormItem>
         <AFormItem label="Logo 图片链接" name="logoUrl" :rules="logoRules" extra="可留空，编辑时清空将移除 Logo。"><AInput v-model:value="form.logoUrl" /></AFormItem>
-        <AAlert v-if="editing" message="修改分类会改变该标签下文章和资源的派生分类。导航显示和简介可在资源管理的导航设置中修改。" />
+        <AFormItem label="在导航中显示" name="showInNavigation" extra="关闭后隐藏前台导航，不会删除该标签下的资源或文章。"><ASwitch v-model:checked="form.showInNavigation" /></AFormItem>
+        <AFormItem label="标签简介" name="description" :rules="[{ max: 500, message: '标签简介不能超过500字符' }]"><ATextarea v-model:value="form.description" :maxlength="500" :rows="3" show-count /></AFormItem>
+        <AAlert v-if="editing" message="修改分类会改变该标签下文章和资源的派生分类。" />
       </AForm>
     </AModal>
   </div>
@@ -66,7 +68,7 @@ const error = ref('');
 const visible = ref(false);
 const editing = ref<TagListItem>();
 const formRef = ref<FormInstance>();
-const form = reactive({ name: '', categoryId: '', logoUrl: '' });
+const form = reactive({ name: '', categoryId: '', logoUrl: '', showInNavigation: true, description: '' });
 const names = ref<string[]>([]);
 let request = 0;
 let categoryRequest = 0;
@@ -74,7 +76,7 @@ let disposed = false;
 const isDeleted = (tag: TagListItem) => tag.isDeleted === true || tag.isDeleted === 1;
 const columns = computed<TableColumnsType<TagListItem>>(() => [
   { title: 'Logo', key: 'logo', width: 80 }, { title: '名称', dataIndex: 'name', width: 160 }, { title: '分类', dataIndex: 'categoryName', width: 140 },
-  { title: '导航', key: 'navigation', width: 80 }, { title: '导航简介', dataIndex: 'navigationDescription', width: 180, ellipsis: true },
+  { title: '导航', key: 'navigation', width: 80 }, { title: '标签简介', dataIndex: 'description', width: 180, ellipsis: true },
   { title: '版本数', dataIndex: 'versionCount', width: 90 }, { title: '文章数', dataIndex: 'articlesTotal', width: 90 },
   { title: '排序号', dataIndex: 'sort', key: 'sort', width: 100, customRender: ({ text }) => text ?? '0' },
   { title: '创建时间', key: 'time', width: 180, sorter: true, sortOrder: query.sortOrder ? getAntdTimeSortOrder(query.sortOrder) : undefined, sortDirections: ['descend', 'ascend'] }, { title: '状态', key: 'deleted', width: 90 }, { title: '操作', key: 'action', width: 340, align: 'center', fixed: 'right' }
@@ -113,15 +115,15 @@ function search() { current.value = 1; void loadData(); }
 function reset() { Object.assign(query, { name: '', startDate: '', endDate: '', sortOrder: undefined }); dateRange.value = undefined; search(); }
 function changeDates(_value: unknown, dates: [string, string]) { query.startDate = dates[0]; query.endDate = dates[1]; }
 function changePage(page: { current?: number; pageSize?: number }, _filters: unknown, sorter: unknown, extra: { action?: string }) { current.value = page.current ?? 1; pageSize.value = page.pageSize ?? 20; if (extra.action === 'sort') query.sortOrder = resolveTimeSortOrder(getTableSortOrder(sorter), query.sortOrder); void loadData(); }
-function openCreate() { if (!canWrite.value || busy.value) return; editing.value = undefined; names.value = []; Object.assign(form, { name: '', categoryId: '', logoUrl: '' }); visible.value = true; void loadCategories(); }
-function openEdit(tag: TagListItem) { if (!canWrite.value || busy.value || isDeleted(tag)) return; editing.value = tag; Object.assign(form, { name: tag.name, categoryId: tag.categoryId, logoUrl: tag.logoUrl ?? '' }); visible.value = true; void loadCategories(); }
+function openCreate() { if (!canWrite.value || busy.value) return; editing.value = undefined; names.value = []; Object.assign(form, { name: '', categoryId: '', logoUrl: '', showInNavigation: true, description: '' }); visible.value = true; void loadCategories(); }
+function openEdit(tag: TagListItem) { if (!canWrite.value || busy.value || isDeleted(tag)) return; editing.value = tag; Object.assign(form, { name: tag.name, categoryId: tag.categoryId, logoUrl: tag.logoUrl ?? '', showInNavigation: tag.showInNavigation, description: tag.description ?? '' }); visible.value = true; void loadCategories(); }
 async function save() {
   if (!canWrite.value || busy.value || categoriesLoading.value || categoriesError.value) return;
   busy.value = true;
   try {
     await formRef.value?.validate();
     if (!categories.value.some(category => category.id === form.categoryId)) { message.warning('请选择有效分类'); return; }
-    const data = { name: form.name.trim(), categoryId: form.categoryId, logoUrl: form.logoUrl.trim() };
+    const data = { name: form.name.trim(), categoryId: form.categoryId, logoUrl: form.logoUrl.trim(), showInNavigation: form.showInNavigation, description: form.description.trim() };
     if (editing.value) { if (!(await updateTag(editing.value.id, data)).success) return; }
     else {
       const pending = names.value.map(name => name.trim()).filter(Boolean);

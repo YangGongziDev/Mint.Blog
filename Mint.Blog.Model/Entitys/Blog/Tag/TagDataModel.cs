@@ -14,8 +14,8 @@ public sealed class TagDataModel {
     public string LogoUrl { get; set; } = string.Empty;
     [SugarColumn(ColumnName = "show_in_navigation")]
     public short ShowInNavigation { get; set; }
-    [SugarColumn(ColumnName = "navigation_description")]
-    public string NavigationDescription { get; set; } = string.Empty;
+    [SugarColumn(ColumnName = "description")]
+    public string Description { get; set; } = string.Empty;
     [SugarColumn(ColumnName = "create_time")]
     public DateTimeOffset CreatedAt { get; set; }
     [SugarColumn(ColumnName = "update_time")]

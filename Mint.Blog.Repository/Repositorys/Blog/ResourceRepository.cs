@@ -78,17 +78,17 @@ public sealed class ResourceRepository(ISqlSugarDbContext db) : IResourceReposit
         await Execute("UPDATE blog_resource SET tag_id=@TagId,tag_version_id=@TagVersionId,title=@Title,description=@Description,url=@Url,kind=@Kind,is_featured=@isFeatured,sort=@Sort,is_deleted=@isDeleted,update_time=CURRENT_TIMESTAMP WHERE id=@Id", args, ct);
         return r.Id;
     }
-    public async Task UpdateNavigationAsync(long tagId, bool enabled, string description, CancellationToken ct) => await Execute("UPDATE blog_tag SET show_in_navigation=@enabled,navigation_description=@description,update_time=CURRENT_TIMESTAMP WHERE id=@tagId", new { tagId, enabled = enabled ? 1 : 0, description }, ct);
+    public async Task UpdateNavigationAsync(long tagId, bool enabled, string description, CancellationToken ct) => await Execute("UPDATE blog_tag SET show_in_navigation=@enabled,description=@description,update_time=CURRENT_TIMESTAMP WHERE id=@tagId", new { tagId, enabled = enabled ? 1 : 0, description }, ct);
     public async Task<IReadOnlyCollection<NavigationTagDto>> GetNavigationTagsAsync(bool publicOnly, long? categoryId, string? keyword, CancellationToken ct){
         var tags = await Rows<NavigationTagDto>("""
         SELECT t.id,t.name,t.logo_url AS logourl,(t.show_in_navigation=1) AS showinnavigation,
-        c.id AS categoryid,c.name AS categoryname,t.navigation_description AS navigationdescription,
+        c.id AS categoryid,c.name AS categoryname,t.description AS description,
         (SELECT count(*) FROM blog_tag_version v WHERE v.tag_id=t.id AND v.is_deleted=0) AS versioncount,
         (SELECT count(*) FROM blog_resource r JOIN blog_tag_version v ON v.id=r.tag_version_id AND v.tag_id=r.tag_id AND v.is_deleted=0 WHERE r.tag_id=t.id AND r.is_deleted=0) AS resourcecount
         FROM blog_tag t JOIN blog_category c ON c.id=t.category_id AND c.is_deleted=0 WHERE t.is_deleted=0
         """ + (publicOnly ? " AND t.show_in_navigation=1" : "")
         + (categoryId.HasValue ? " AND c.id=@categoryId" : "")
-        + (!string.IsNullOrWhiteSpace(keyword) ? " AND (strpos(lower(t.name),lower(@keyword))>0 OR strpos(lower(t.navigation_description),lower(@keyword))>0)" : "")
+        + (!string.IsNullOrWhiteSpace(keyword) ? " AND (strpos(lower(t.name),lower(@keyword))>0 OR strpos(lower(t.description),lower(@keyword))>0)" : "")
         + " ORDER BY t.sort NULLS LAST,t.id", new { categoryId, keyword = keyword?.Trim() }, ct);
         await EnsureGeneralVersionsAsync(db, tags.Select(t => t.Id), ct);
         return tags;

@@ -12,7 +12,7 @@ export interface NavigationTag {
   showInNavigation: boolean
   categoryId: string
   categoryName: string
-  navigationDescription: string
+  description: string
   versionCount: string
   resourceCount: string
 }

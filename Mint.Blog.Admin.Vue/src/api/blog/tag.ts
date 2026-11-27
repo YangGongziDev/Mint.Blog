@@ -9,7 +9,7 @@ export interface TagListItem {
   categoryName: string;
   logoUrl: string;
   showInNavigation: boolean;
-  navigationDescription: string;
+  description: string;
   versionCount: number;
   articlesTotal: number;
   createTime?: string;
@@ -17,7 +17,7 @@ export interface TagListItem {
   sort?: string | null;
   isDeleted?: boolean | number;
 }
-export interface TagFormModel { name: string; categoryId: string; logoUrl?: string | null }
+export interface TagFormModel { name: string; categoryId: string; logoUrl?: string | null; showInNavigation: boolean; description: string }
 export interface TagPageQuery { pageNumber: number; pageSize: number; keyword?: string; name?: string; startDate?: string; endDate?: string; sortOrder?: TimeSortOrder }
 export function getTagList() { return axios.get('/admin/tag') as Promise<{ success: boolean; data: TagListItem[] }>; }
 export function getTagPageList(params: TagPageQuery) { return axios.get('/admin/tag/page', { params }) as Promise<{ success: boolean; data: PageResult<TagListItem> }>; }

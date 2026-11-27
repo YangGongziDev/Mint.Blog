@@ -26,8 +26,8 @@ public sealed class ResourceService(IResourceRepository repository, IUnitOfWork 
         }
     }
     public Task<long> ConfigureNavigationAsync(long tagId, ConfigureNavigationTagCommand command, CancellationToken ct){
-        var description = command.NavigationDescription?.Trim() ?? "";
-        if (description.Length > 500) throw Invalid("导航简介不能超过500字符。");
+        var description = command.Description?.Trim() ?? "";
+        if (description.Length > 500) throw Invalid("标签简介不能超过500字符。");
         return Transaction(async () => {
             await repository.LockTagsAsync([tagId], ct);
             await repository.UpdateNavigationAsync(tagId, command.ShowInNavigation, description, ct);

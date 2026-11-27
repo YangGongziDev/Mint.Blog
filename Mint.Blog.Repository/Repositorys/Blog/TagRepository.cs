@@ -58,16 +58,22 @@ public sealed class TagRepository(ISqlSugarDbContext dbContext) : ITagRepository
         dbContext.Client.Queryable<TagDataModel>().Where(x => x.Name == name && x.Id != excludingId).AnyAsync();
     public Task<bool> HasValidCategoryAsync(long id, CancellationToken ct) =>
         dbContext.Client.Queryable<TagDataModel>().Where(x => x.Id == id).Where(ValidCategory).AnyAsync();
-    public async Task<long> AddAsync(string name, long categoryId, string logoUrl, CancellationToken ct = default) {
+    public async Task<long> AddAsync(string name, long categoryId, string logoUrl, bool showInNavigation, string description, CancellationToken ct = default) {
         var now = DateTimeOffset.UtcNow;
         return await dbContext.Client.Insertable(new TagDataModel {
             Name = name, CategoryId = categoryId, LogoUrl = logoUrl, CreatedAt = now, UpdatedAt = now,
+            ShowInNavigation = showInNavigation ? (short)1 : (short)0, Description = description,
             IsDeleted = 0, ArticlesTotal = 0, Sort = 0
         }).ExecuteReturnSnowflakeIdAsync();
     }
-    public async Task UpdateAsync(long id, string name, long categoryId, string? logoUrl, CancellationToken ct = default) {
+    public async Task UpdateAsync(long id, string name, long categoryId, string? logoUrl, bool? showInNavigation, string? description, CancellationToken ct = default) {
         var update = dbContext.Client.Updateable<TagDataModel>().SetColumns(x => new TagDataModel { Name = name, CategoryId = categoryId, UpdatedAt = DateTimeOffset.UtcNow });
         if (logoUrl is not null) update = update.SetColumns(x => x.LogoUrl == logoUrl);
+        if (showInNavigation.HasValue) {
+            var show = showInNavigation.Value ? (short)1 : (short)0;
+            update = update.SetColumns(x => x.ShowInNavigation == show);
+        }
+        if (description is not null) update = update.SetColumns(x => x.Description == description);
         await update.Where(x => x.Id == id).ExecuteCommandAsync();
     }
     public Task UpdateSortAsync(long id, int sort, CancellationToken ct = default) => dbContext.Client.Updateable<TagDataModel>()
@@ -116,7 +122,7 @@ public sealed class TagRepository(ISqlSugarDbContext dbContext) : ITagRepository
         return tags.Select(t => {
             var c = counts.GetValueOrDefault(t.Id) ?? new Counts();
             return new TagListItemDto(t.Id, t.Name, c.ArticlesTotal, t.Sort, t.CreatedAt, t.IsDeleted, t.LogoUrl,
-                c.VersionCount, t.CategoryId, c.CategoryName, t.ShowInNavigation == 1, t.NavigationDescription);
+                c.VersionCount, t.CategoryId, c.CategoryName, t.ShowInNavigation == 1, t.Description);
         }).ToArray();
     }
     private sealed class Counts {

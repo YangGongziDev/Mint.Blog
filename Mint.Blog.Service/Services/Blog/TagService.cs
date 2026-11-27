@@ -17,11 +17,12 @@ public sealed class TagService(ITagRepository repository, IResourceRepository re
         Guard.Against(string.IsNullOrWhiteSpace(command.Name), ErrorCodes.TagNameInvalid, "Tag name is required.");
         Guard.Against(command.CategoryId <= 0, ErrorCodes.CategoryNotFound, "必须选择有效分类。");
         var logo = NormalizeLogo(command.LogoUrl) ?? "";
+        var description = NormalizeDescription(command.Description) ?? "";
         await unitOfWork.BeginTransactionAsync(cancellationToken);
         try {
             Guard.Against(command.CategoryId <= 0 || !await resources.LockCategoryAsync(command.CategoryId, cancellationToken), ErrorCodes.CategoryNotFound, "分类不存在或已删除。");
             await CheckNameAsync(command.Name.Trim(), 0, cancellationToken);
-            var id = await repository.AddAsync(command.Name.Trim(), command.CategoryId, logo, cancellationToken);
+            var id = await repository.AddAsync(command.Name.Trim(), command.CategoryId, logo, command.ShowInNavigation, description, cancellationToken);
             var versionId = await resources.SaveVersionAsync(new TagVersion(0, id, "通用", 0, true), cancellationToken);
             Guard.Against(versionId <= 0, "general_version_missing", "创建通用版本失败。");
             await unitOfWork.CommitAsync(cancellationToken);
@@ -35,6 +36,7 @@ public sealed class TagService(ITagRepository repository, IResourceRepository re
         Guard.Against(string.IsNullOrWhiteSpace(command.Name), ErrorCodes.TagNameInvalid, "Tag name is required.");
         Guard.Against(command.CategoryId <= 0, ErrorCodes.CategoryNotFound, "必须选择有效分类。");
         var logo = NormalizeLogo(command.LogoUrl);
+        var description = NormalizeDescription(command.Description);
         await unitOfWork.BeginTransactionAsync(cancellationToken);
         try {
             var snapshot = await repository.GetSnapshotAsync(command.TagId, cancellationToken);
@@ -44,7 +46,7 @@ public sealed class TagService(ITagRepository repository, IResourceRepository re
             var current = await repository.LockCategorySnapshotAsync(command.TagId, cancellationToken);
             Guard.Against(current.Count != 1 || current.First() != snapshot.CategoryId, "tag_changed", "标签已改变，请刷新重试。");
             await CheckNameAsync(command.Name.Trim(), command.TagId, cancellationToken);
-            await repository.UpdateAsync(command.TagId, command.Name.Trim(), command.CategoryId, logo, cancellationToken);
+            await repository.UpdateAsync(command.TagId, command.Name.Trim(), command.CategoryId, logo, command.ShowInNavigation, description, cancellationToken);
             await unitOfWork.CommitAsync(cancellationToken);
         } catch {
             await unitOfWork.RollbackAsync(CancellationToken.None);
@@ -96,6 +98,11 @@ public sealed class TagService(ITagRepository repository, IResourceRepository re
         Guard.Against(!await repository.ExistsAsync(id, true, ct), ErrorCodes.TagNotFound, "Tag does not exist.");
     private async Task CheckNameAsync(string name, long excludingId, CancellationToken ct) =>
         Guard.Against(await repository.NameExistsAsync(name, excludingId, ct), "tag_name_conflict", "标签名已存在（包括已删除标签）。");
+    private static string? NormalizeDescription(string? value) {
+        var description = value?.Trim();
+        Guard.Against(description is { Length: > 500 }, "resource_invalid", "标签简介不能超过500字符。");
+        return description;
+    }
     private static string? NormalizeLogo(string? value) {
         var url = value?.Trim();
         if (string.IsNullOrEmpty(url)) return url;
